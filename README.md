@@ -1,4 +1,4 @@
-# Nova Task - Solana Token Feed & Transfer Application
+# Novo Task - Solana Token Feed & Transfer Application
 
 A Next.js application that demonstrates real-time Solana token monitoring and SOL transfer capabilities using Phantom wallet integration.
 
@@ -43,7 +43,7 @@ A Next.js application that demonstrates real-time Solana token monitoring and SO
 
 ```bash
 # Clone the repository
-git clone <your-repo-url>
+git clone https://github.com/dzikriii24/novo-task-dzikri/
 cd nova-task
 
 # Install dependencies
@@ -152,7 +152,7 @@ No environment variables are required for basic functionality. The application u
 
 ## License
 
-This project is created for the Nova task assignment.
+This project is created for the Novo task assignment.
 
 ## Support
 
