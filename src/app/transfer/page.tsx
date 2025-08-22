@@ -10,7 +10,6 @@ import toast from 'react-hot-toast';
 export default function TransferPage() {
   const { publicKey, sendTransaction } = useWallet();
   const { connection } = useConnection();
-  
   const [amount, setAmount] = useState('');
   const [walletAddress, setWalletAddress] = useState('');
   const [showUSD, setShowUSD] = useState(false);

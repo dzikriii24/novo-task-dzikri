@@ -2,6 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { Navigation } from '@/components/Navigation';
+interface Metadata {
+  image?: string;
+  name?: string;
+  description?: string;
+  [key: string]: string | undefined;
+}
 
 interface TokenData {
   address: string;
@@ -10,7 +16,7 @@ interface TokenData {
   uri: string;
   mint: string;
   logo?: string;
-  metadata?: Record<string, any>;
+  metadata?: Metadata;
   timestamp: string;
 }
 
@@ -21,82 +27,86 @@ export default function CosmoPage() {
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
- useEffect(() => {
-  const connectWebSocket = () => {
-    try {
-      const ws = new WebSocket('ws://127.0.0.1:8080/connect');
+  useEffect(() => {
+    const connectWebSocket = () => {
+      try {
+        const ws = new WebSocket('wss://d0e6e0d40a31.ngrok-free.app/connect');
 
-      ws.onopen = () => {
-        console.log('WebSocket connected');
-        setIsConnected(true);
-        setError(null);
-      };
-
-      ws.onmessage = (event) => {
-        // bikin async function di dalam
-        const handleMessage = async () => {
-          try {
-            const data = JSON.parse(event.data);
-
-            const token: TokenData = {
-              address: data.mint,
-              name: data.name,
-              symbol: data.symbol,
-              uri: data.uri,
-              mint: data.mint,
-              timestamp: new Date().toISOString(),
-            };
-
-            // fetch metadata dari URI
-            try {
-              const res = await fetch(token.uri);
-              if (res.ok) {
-                const metadata = await res.json();
-                token.metadata = metadata;
-                token.logo = metadata.image || undefined;
-              }
-            } catch (err) {
-              console.error("Error fetching token metadata:", err);
-            }
-
-            // update state, keep last 50 tokens
-            setTokens(prev => [token, ...prev.slice(0, 49)]);
-          } catch (parseError) {
-            console.error('Error parsing WebSocket message:', parseError);
-          }
+        ws.onopen = () => {
+          console.log('WebSocket connected');
+          setIsConnected(true);
+          setError(null);
         };
 
-        handleMessage(); // panggil async function
-      };
+        ws.onmessage = (event) => {
+          // bikin async function di dalam
+          const handleMessage = async () => {
+            try {
+              const data = JSON.parse(event.data) as {
+                name: string;
+                symbol: string;
+                uri: string;
+                mint: string;
+              };
+              const token: TokenData = {
+                address: data.mint,
+                name: data.name,
+                symbol: data.symbol,
+                uri: data.uri,
+                mint: data.mint,
+                timestamp: new Date().toISOString(),
+              };
 
-      ws.onerror = (error) => {
-        console.error('WebSocket error:', error);
-        setError('WebSocket connection error');
+              // fetch metadata dari URI
+              try {
+                const res = await fetch(token.uri);
+                if (res.ok) {
+                  const metadata = await res.json();
+                  token.metadata = metadata;
+                  token.logo = metadata.image || undefined;
+                }
+              } catch (err) {
+                console.error("Error fetching token metadata:", err);
+              }
+
+              // update state, keep last 50 tokens
+              setTokens(prev => [token, ...prev.slice(0, 49)]);
+            } catch (parseError) {
+              console.error('Error parsing WebSocket message:', parseError);
+            }
+          };
+
+          handleMessage(); // panggil async function
+        };
+
+        ws.onerror = (error) => {
+          console.error('WebSocket error:', error);
+          setError('WebSocket connection error');
+          setIsConnected(false);
+        };
+
+        ws.onclose = () => {
+          console.log('WebSocket disconnected');
+          setIsConnected(false);
+          // reconnect after 5 seconds
+          setTimeout(connectWebSocket, 5000);
+        };
+
+        return ws;
+      } catch (error) {
+        console.error('Error creating WebSocket:', error);
+        setError('Failed to create WebSocket connection');
         setIsConnected(false);
-      };
+        return null;
+      }
+    };
 
-      ws.onclose = () => {
-        console.log('WebSocket disconnected');
-        setIsConnected(false);
-        // reconnect after 5 seconds
-        setTimeout(connectWebSocket, 5000);
-      };
+    const ws = connectWebSocket();
 
-      return ws;
-    } catch (error) {
-      console.error('Error creating WebSocket:', error);
-      setError('Failed to create WebSocket connection');
-      setIsConnected(false);
-      return null;
-    }
-  };
-
-  const ws = connectWebSocket();
-
-  return () => {
-    if (ws) ws.close();
-  };
-}, []);
+    return () => {
+      if (ws) ws.close();
+    };
+  }, []);
 
 
   return (
@@ -126,55 +136,74 @@ export default function CosmoPage() {
         </div>
 
         {/* Token Feed */}
-        <div className="grid gap-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-2">
           {tokens.length === 0 ? (
-            <div className="text-center py-12">
+            <div className="text-center py-12 col-span-full">
               <div className="text-gray-400 text-lg">
                 {isConnected ? 'Waiting for new tokens...' : 'Connecting to WebSocket...'}
               </div>
             </div>
           ) : (
             tokens.map((token, index) => (
-              <div key={`${token.address}-${index}`} className="bg-white rounded-lg shadow p-6 border">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      {token.logo && (
-                        <img
-                          src={token.logo}
-                          alt={token.name}
-                          className="w-8 h-8 rounded-full"
-                          onError={(e) => {
-                            const target = e.target as HTMLImageElement;
-                            target.style.display = 'none';
-                          }}
-                        />
-                      )}
-                      <div>
-                        <h3 className="text-lg font-semibold text-gray-900">{token.name}</h3>
-                        <p className="text-sm text-gray-500">{token.symbol}</p>
-                      </div>
-                    </div>
-
-                    <div className="text-sm text-gray-600 mb-2">
-                      <span className="font-medium"></span> {token.mint}
-                    </div>
-
-                    {token.metadata && (
-                      <div className="text-sm text-gray-600">
-                        <span className="font-medium"></span> 
-                      </div>
+              <a
+                key={`${token.address}-${index}`}
+                href="#"
+                className="block rounded-md border border-gray-200 p-4 shadow-sm hover:shadow-md sm:p-6 transition"
+              >
+                <div className="sm:flex sm:justify-between sm:gap-4 lg:gap-6">
+                  <div className="sm:order-last sm:shrink-0">
+                    {token.logo && (
+                      <img
+                        alt={token.name}
+                        src={token.logo}
+                        className="size-16 rounded-full object-cover sm:size-[72px]"
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          target.style.display = 'none';
+                        }}
+                      />
                     )}
                   </div>
 
-                  <div className="text-right">
-                    <div className="text-xs text-gray-400">{token.timestamp}</div>
+                  <div className="mt-4 sm:mt-0">
+                    <h3 className="text-lg font-medium text-pretty text-gray-900">
+                      {token.name}
+                    </h3>
+
+                    <p className="mt-1 text-sm text-gray-700">{token.symbol}</p>
+
+                    <p className="mt-4 w-80 text-sm text-pretty text-gray-700 break-words">
+                      {token.mint}
+                    </p>
                   </div>
                 </div>
-              </div>
+
+                <dl className="mt-6 flex gap-4 lg:gap-6">
+                  <div className="flex items-center gap-2">
+                    <dt className="text-gray-700">
+                      <span className="sr-only"> Timestamp </span>
+                      🕒
+                    </dt>
+                    <dd className="text-xs text-gray-700">{token.timestamp}</dd>
+                  </div>
+
+                  {token.metadata?.description && (
+                    <div className="flex items-center gap-2">
+                      <dt className="text-gray-700">
+                        <span className="sr-only"> Description </span>
+                        📜
+                      </dt>
+                      <dd className="text-xs text-gray-700 line-clamp-1">
+                        {token.metadata.description}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              </a>
             ))
           )}
         </div>
+
       </main>
     </div>
   );
